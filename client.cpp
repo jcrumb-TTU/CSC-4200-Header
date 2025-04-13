@@ -51,7 +51,7 @@ int main() {
     }
 
     while (true) {
-        Header header{};
+        Header header = {0};
         string payload;
 
         cout << "Enter message payload: ";
