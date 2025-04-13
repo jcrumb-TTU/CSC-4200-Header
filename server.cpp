@@ -77,8 +77,12 @@ void handle_client(int client_socket) {
         int total_read = 0;
         while (total_read < 13) {
             ssize_t n = read(client_socket, buffer + total_read, 13 - total_read);
-            if (n <= 0) {
-                cout << "Client disconnected or error reading header.\n";
+            if (n == 0) {
+                cout << "Client closed the connection.\n";
+                close(client_socket);
+                return;
+            } else if (n < 0) {
+                perror("Error reading header");
                 close(client_socket);
                 return;
             }
@@ -94,8 +98,32 @@ void handle_client(int client_socket) {
         header.seq_no = ntohl(header.seq_no);
         header.payload_size = ntohs(header.payload_size);
 
+        // STEP 2: Validate control flag values
         if (header.syn_flag > 1 || header.ack_flag > 1 || header.fin_flag > 1) {
             cout << "Malformed header: illegal flag values. Disconnecting client.\n";
+            
+            // Optional: Log to file
+            /*
+            ofstream log("malformed.log", ios::app);
+            log << "Invalid flags received: SYN=" << int(header.syn_flag)
+                << ", ACK=" << int(header.ack_flag)
+                << ", FIN=" << int(header.fin_flag) << endl;
+            */
+
+            close(client_socket);
+            return;
+        }
+
+        // STEP 3: Validate payload size (basic sanity check)
+        if (header.payload_size > 1011) { // 1024 - 13 bytes header
+            cout << "Malformed header: Payload size too large. Disconnecting client.\n";
+
+            // Optional: Log to file
+            /*
+            ofstream log("malformed.log", ios::app);
+            log << "Unreasonable payload size: " << header.payload_size << endl;
+            */
+
             close(client_socket);
             return;
         }
@@ -105,25 +133,27 @@ void handle_client(int client_socket) {
              << " FIN=" << int(header.fin_flag)
              << " PayloadSize=" << header.payload_size << endl;
 
-
-        // STEP 2: Read full payload (if any)
+        // STEP 4: Read the full payload
         int payload_len = header.payload_size;
         int payload_read = 0;
         while (payload_read < payload_len) {
             ssize_t n = read(client_socket, buffer + 13 + payload_read, payload_len - payload_read);
-            if (n <= 0) {
-                cout << "Client disconnected or error reading payload.\n";
+            if (n == 0) {
+                cout << "Client closed connection while sending payload.\n";
+                close(client_socket);
+                return;
+            } else if (n < 0) {
+                perror("Error reading payload");
                 close(client_socket);
                 return;
             }
             payload_read += n;
         }
 
-        // Extract and display payload
         string payload((char*)(buffer + 13), payload_len);
         cout << "Received payload: " << payload << endl;
 
-        // STEP 3: Respond based on header flags
+        // STEP 5: Respond based on flag priority
         string response;
         if (header.fin_flag) {
             response = "FIN received – connection closing";
