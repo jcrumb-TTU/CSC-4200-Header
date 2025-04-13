@@ -67,29 +67,54 @@ int main() {
 void handle_client(int client_socket) {
     while (true) {
         uint8_t buffer[1024];
-        ssize_t bytes_read = read(client_socket, buffer, sizeof(buffer));
-        if (bytes_read < 13) {
-            cout << "Malformed message received.\n";
-            continue;
+
+        // STEP 1: Read exactly 13 bytes for the header
+        int total_read = 0;
+        while (total_read < 13) {
+            ssize_t n = read(client_socket, buffer + total_read, 13 - total_read);
+            if (n <= 0) {
+                cout << "Client disconnected or error reading header.\n";
+                close(client_socket);
+                return;
+            }
+            total_read += n;
         }
 
+        // Parse header
         vector<uint8_t> header_data(buffer, buffer + 13);
         Header header = parse_header(header_data);
 
+        // STEP 2: Read full payload (if any)
+        int payload_len = header.payload_size;
+        int payload_read = 0;
+        while (payload_read < payload_len) {
+            ssize_t n = read(client_socket, buffer + 13 + payload_read, payload_len - payload_read);
+            if (n <= 0) {
+                cout << "Client disconnected or error reading payload.\n";
+                close(client_socket);
+                return;
+            }
+            payload_read += n;
+        }
+
+        // Extract and display payload
+        string payload((char*)(buffer + 13), payload_len);
+        cout << "Received payload: " << payload << endl;
+
+        // STEP 3: Respond based on header flags
         string response;
-        if (header.syn_flag)
-            response = "SYN received – connection initiated";
-        else if (header.ack_flag)
-            response = "ACK received – message acknowledged";
-        else if (header.fin_flag) {
+        if (header.fin_flag) {
             response = "FIN received – connection closing";
             write(client_socket, response.c_str(), response.size());
             break;
+        } else if (header.syn_flag) {
+            response = "SYN received – connection initiated";
+        } else if (header.ack_flag) {
+            response = "ACK received – message acknowledged";
         } else {
-            response = "Data received – payload length: " + to_string(header.payload_size);
+            response = "Data received – payload length: " + to_string(payload_len);
         }
 
-        cout << "Received message, payload length: " << header.payload_size << endl;
         write(client_socket, response.c_str(), response.size());
     }
 
