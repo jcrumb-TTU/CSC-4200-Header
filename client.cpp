@@ -53,30 +53,59 @@ int main() {
     while (true) {
         Header header = {0};
         string payload;
-
+    
         cout << "Enter message payload: ";
         getline(cin, payload);
+    
+        int syn, ack, fin;
 
-        cout << "Set SYN (0/1): "; cin >> header.syn_flag;
-        cout << "Set ACK (0/1): "; cin >> header.ack_flag;
-        cout << "Set FIN (0/1): "; cin >> header.fin_flag;
-        cin.ignore(); // clear newline
-
+        do {
+            cout << "Set SYN (0 or 1): "; cin >> syn;
+        } while (syn != 0 && syn != 1);
+        
+        do {
+            cout << "Set ACK (0 or 1): "; cin >> ack;
+        } while (ack != 0 && ack != 1);
+        
+        do {
+            cout << "Set FIN (0 or 1): "; cin >> fin;
+        } while (fin != 0 && fin != 1);
+        
+        cin.ignore();
+    
+        // Step 1: Set values
+        header.syn_flag = static_cast<uint8_t>(syn);
+        header.ack_flag = static_cast<uint8_t>(ack);
+        header.fin_flag = static_cast<uint8_t>(fin);
         header.src_port = 12345;
         header.dest_port = 8080;
         header.seq_no = 1;
         header.payload_size = payload.size();
-
+    
+        // Step 2: Print BEFORE network byte order conversion
+        cout << "Sending Header: SYN=" << int(header.syn_flag)
+             << " ACK=" << int(header.ack_flag)
+             << " FIN=" << int(header.fin_flag)
+             << " PayloadSize=" << header.payload_size << endl;
+    
+        // Step 3: Convert to network byte order
+        header.src_port = htons(header.src_port);
+        header.dest_port = htons(header.dest_port);
+        header.seq_no = htonl(header.seq_no);
+        header.payload_size = htons(header.payload_size);
+    
+        // Step 4: Now build the header with correct values
         vector<uint8_t> message = build_header(header);
         message.insert(message.end(), payload.begin(), payload.end());
-
+    
+        // Step 5: Send message
         send(sock, message.data(), message.size(), 0);
-
+    
         char response[1024] = {0};
         int valread = read(sock, response, sizeof(response));
         cout << "Server: " << string(response, valread) << endl;
-
-        if (header.fin_flag) break;
+    
+        if (fin == 1) break;
     }
 
     close(sock);
