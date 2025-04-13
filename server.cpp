@@ -53,13 +53,18 @@ int main() {
     cout << "Server listening on port " << PORT << "...\n";
 
     socklen_t addrlen = sizeof(address);
-    int client_socket = accept(server_fd, (struct sockaddr*)&address, &addrlen);
-    if (client_socket < 0) {
-        perror("accept");
-        exit(EXIT_FAILURE);
+    while (true) {
+        cout << "Waiting for a client to connect...\n";
+        int client_socket = accept(server_fd, (struct sockaddr*)&address, &addrlen);
+        if (client_socket < 0) {
+            perror("accept");
+            continue;
+        }
+    
+        cout << "Client connected.\n";
+        handle_client(client_socket);
     }
-
-    handle_client(client_socket);
+    
     close(server_fd);
     return 0;
 }
@@ -83,6 +88,17 @@ void handle_client(int client_socket) {
         // Parse header
         vector<uint8_t> header_data(buffer, buffer + 13);
         Header header = parse_header(header_data);
+
+        header.src_port = ntohs(header.src_port);
+        header.dest_port = ntohs(header.dest_port);
+        header.seq_no = ntohl(header.seq_no);
+        header.payload_size = ntohs(header.payload_size);
+
+        cout << "Received Header: SYN=" << int(header.syn_flag)
+             << " ACK=" << int(header.ack_flag)
+             << " FIN=" << int(header.fin_flag)
+             << " PayloadSize=" << header.payload_size << endl;
+
 
         // STEP 2: Read full payload (if any)
         int payload_len = header.payload_size;
