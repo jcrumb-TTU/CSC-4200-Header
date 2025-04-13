@@ -94,6 +94,12 @@ void handle_client(int client_socket) {
         header.seq_no = ntohl(header.seq_no);
         header.payload_size = ntohs(header.payload_size);
 
+        if (header.syn_flag > 1 || header.ack_flag > 1 || header.fin_flag > 1) {
+            cout << "Malformed header: illegal flag values. Disconnecting client.\n";
+            close(client_socket);
+            return;
+        }
+
         cout << "Received Header: SYN=" << int(header.syn_flag)
              << " ACK=" << int(header.ack_flag)
              << " FIN=" << int(header.fin_flag)
