@@ -8,17 +8,11 @@
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
-#include <atomic>
-#include <thread>
 #include <fstream>
-#include <thread>
 
 using namespace std;
 
 void handle_client(int client_socket);
-void listen_for_shutdown();
-
-atomic<bool> running(true);
 
 struct Header {
     uint16_t src_port;
@@ -178,16 +172,4 @@ void handle_client(int client_socket) {
     }
 
     close(client_socket);
-}
-
-void listen_for_shutdown() {
-    string cmd;
-    while (true) {
-        cout << "Type 'q' and press ENTER to shut down the server...\n";
-        getline(cin, cmd);
-        if (cmd == "q" || cmd == "quit") {
-            running = false;
-            break;
-        }
-    }
 }
