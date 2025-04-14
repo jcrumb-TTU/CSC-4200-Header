@@ -1,4 +1,4 @@
-To run the program, do as follows
+This program was written with extensive help from ChatGPT, including skeleton creation, debugging, and general problem solving. To run the program, do as follows
 
 Step one: Clone the repository onto your local machine
 
