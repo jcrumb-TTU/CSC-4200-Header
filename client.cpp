@@ -19,10 +19,12 @@ struct Header {
     uint8_t syn_flag;
     uint8_t fin_flag;
     uint16_t payload_size;
+    uint8_t checksum;
 };
 
-vector<uint8_t> build_header(const Header& header) {
-    vector<uint8_t> buffer(13);
+vector<uint8_t> build_header(Header& header) {
+    vector<uint8_t> buffer(14); // now 14 bytes
+
     memcpy(&buffer[0], &header.src_port, 2);
     memcpy(&buffer[2], &header.dest_port, 2);
     memcpy(&buffer[4], &header.seq_no, 4);
@@ -30,8 +32,19 @@ vector<uint8_t> build_header(const Header& header) {
     buffer[9] = header.syn_flag;
     buffer[10] = header.fin_flag;
     memcpy(&buffer[11], &header.payload_size, 2);
+
+    // Compute checksum over first 13 bytes
+    uint8_t sum = 0;
+    for (int i = 0; i < 13; ++i) {
+        sum += buffer[i];
+    }
+    buffer[13] = sum; // 1-byte checksum
+
+    header.checksum = sum; // store in struct if needed
+
     return buffer;
 }
+
 
 int main() {
     int sock = socket(AF_INET, SOCK_STREAM, 0);

@@ -13,6 +13,7 @@
 using namespace std;
 
 void handle_client(int client_socket);
+bool verify_checksum(const vector<uint8_t>& buffer);
 
 struct Header {
     uint16_t src_port;
@@ -22,6 +23,7 @@ struct Header {
     uint8_t syn_flag;
     uint8_t fin_flag;
     uint16_t payload_size;
+    uint8_t checksum;
 };
 
 Header parse_header(const vector<uint8_t>& buffer) {
@@ -33,6 +35,8 @@ Header parse_header(const vector<uint8_t>& buffer) {
     header.syn_flag = buffer[9];
     header.fin_flag = buffer[10];
     memcpy(&header.payload_size, &buffer[11], 2);
+    header.checksum = buffer[13]; // last byte
+
     return header;
 }
 
@@ -76,14 +80,10 @@ void handle_client(int client_socket) {
 
         // STEP 1: Read exactly 13 bytes for the header
         int total_read = 0;
-        while (total_read < 13) {
-            ssize_t n = read(client_socket, buffer + total_read, 13 - total_read);
-            if (n == 0) {
-                cout << "Client closed the connection.\n";
-                close(client_socket);
-                return;
-            } else if (n < 0) {
-                perror("Error reading header");
+        while (total_read < 14) {  // header now 14 bytes
+            ssize_t n = read(client_socket, buffer + total_read, 14 - total_read);
+            if (n <= 0) {
+                cout << "Client disconnected or error reading header.\n";
                 close(client_socket);
                 return;
             }
@@ -91,7 +91,16 @@ void handle_client(int client_socket) {
         }
 
         // Parse header
-        vector<uint8_t> header_data(buffer, buffer + 13);
+        vector<uint8_t> header_data(buffer, buffer + 14);
+
+        if (!verify_checksum(header_data)) {
+            cout << "Invalid checksum. Dropping message.\n";
+            close(client_socket);
+            return;
+        } else {
+            cout << "Checksum valid.\n";
+        }
+
         Header header = parse_header(header_data);
 
         header.src_port = ntohs(header.src_port);
@@ -138,7 +147,7 @@ void handle_client(int client_socket) {
         int payload_len = header.payload_size;
         int payload_read = 0;
         while (payload_read < payload_len) {
-            ssize_t n = read(client_socket, buffer + 13 + payload_read, payload_len - payload_read);
+            ssize_t n = read(client_socket, buffer + 14 + payload_read, payload_len - payload_read);
             if (n == 0) {
                 cout << "Client closed connection while sending payload.\n";
                 close(client_socket);
@@ -151,7 +160,7 @@ void handle_client(int client_socket) {
             payload_read += n;
         }
 
-        string payload((char*)(buffer + 13), payload_len);
+        string payload((char*)(buffer + 14), payload_len);
         cout << "Received payload: " << payload << endl;
 
         // STEP 5: Respond based on flag priority
@@ -172,4 +181,12 @@ void handle_client(int client_socket) {
     }
 
     close(client_socket);
+}
+
+bool verify_checksum(const vector<uint8_t>& buffer) {
+    uint8_t sum = 0;
+    for (int i = 0; i < 13; ++i) {
+        sum += buffer[i];
+    }
+    return sum == buffer[13];
 }
