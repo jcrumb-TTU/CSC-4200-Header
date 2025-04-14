@@ -60,10 +60,10 @@ The server is implemented using TCP sockets and performs the following:
 
 ### Design Justifications:
 
-- ✅ Using a **fixed-size binary header** simplifies parsing and simulates TCP behavior.
-- ✅ Validating input on both client and server sides ensures safety and robustness.
-- ✅ Using `htons()` and `ntohs()` ensures cross-platform byte-order correctness.
-- ✅ A 1-byte checksum provides basic integrity checking with minimal overhead.
+-  Using a **fixed-size binary header** simplifies parsing and simulates TCP behavior.
+-  Validating input on both client and server sides ensures safety and robustness.
+-  Using `htons()` and `ntohs()` ensures cross-platform byte-order correctness.
+-  A 1-byte checksum provides basic integrity checking with minimal overhead.
 
 ---
 
